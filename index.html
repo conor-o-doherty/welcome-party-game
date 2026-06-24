@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>Our Story, In Order</title>
+<meta property="og:title" content="Put Our Story in Order" />
+<meta property="og:description" content="A little game before the welcome party — can you put our photos in the right order?" />
+<meta name="theme-color" content="#3d5a4c" />
+<style>
+  :root{
+    --bg:#f6f1e9;
+    --card:#ffffff;
+    --ink:#2b2b2b;
+    --muted:#8a8275;
+    --accent:#3d5a4c;      /* sage green */
+    --accent-2:#c89b6a;    /* warm gold */
+    --shadow:0 6px 20px rgba(60,50,30,.12);
+    --radius:16px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.45;
+    -webkit-font-smoothing:antialiased;
+    padding:max(env(safe-area-inset-top),14px) 14px calc(96px + env(safe-area-inset-bottom));
+    max-width:560px;
+    margin:0 auto;
+  }
+  header{text-align:center;padding:14px 6px 6px;}
+  .eyebrow{
+    font-size:12px;letter-spacing:.22em;text-transform:uppercase;
+    color:var(--accent-2);font-weight:700;margin:0 0 6px;
+  }
+  h1{
+    font-family:Georgia,"Times New Roman",serif;
+    font-weight:600;font-size:26px;margin:0 0 8px;color:var(--accent);
+  }
+  .sub{margin:0 auto;max-width:420px;color:var(--muted);font-size:14.5px;}
+  .sub b{color:var(--ink);}
+
+  #list{list-style:none;margin:18px 0 0;padding:0;display:flex;flex-direction:column;gap:12px;}
+  .card{
+    display:flex;align-items:center;gap:12px;
+    background:var(--card);border-radius:var(--radius);
+    box-shadow:var(--shadow);padding:10px;
+    touch-action:manipulation;cursor:grab;
+    border:2px solid transparent;
+    transition:border-color .2s ease, transform .12s ease, box-shadow .2s ease;
+    position:relative;
+  }
+  .card:active{cursor:grabbing;}
+  .pos{
+    flex:0 0 30px;width:30px;height:30px;border-radius:50%;
+    background:var(--accent);color:#fff;font-weight:700;font-size:15px;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .thumb{
+    flex:1 1 auto;height:92px;border-radius:10px;overflow:hidden;background:#eee;
+  }
+  .thumb img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;}
+  .grip{
+    flex:0 0 26px;color:var(--muted);font-size:22px;text-align:center;
+    user-select:none;
+  }
+  /* drag feedback (SortableJS classes) */
+  .ghost{opacity:.35;}
+  .chosen{border-color:var(--accent-2);transform:scale(1.015);box-shadow:0 12px 28px rgba(60,50,30,.22);}
+  .drag{opacity:.95;}
+  /* per-card hint states after a check */
+  .card.correct{border-color:#6fae8e;}
+  .card.wrong{border-color:#e7c7b8;}
+  @keyframes shake{
+    0%,100%{transform:translateX(0);}
+    20%{transform:translateX(-7px);}40%{transform:translateX(7px);}
+    60%{transform:translateX(-5px);}80%{transform:translateX(5px);}
+  }
+  #list.shaking{animation:shake .45s ease;}
+
+  /* sticky action bar */
+  .bar{
+    position:fixed;left:0;right:0;bottom:0;
+    padding:12px 14px calc(12px + env(safe-area-inset-bottom));
+    background:linear-gradient(180deg,rgba(246,241,233,0),rgba(246,241,233,.95) 28%);
+    display:flex;flex-direction:column;align-items:center;gap:8px;
+  }
+  .feedback{min-height:20px;font-size:14px;font-weight:600;color:var(--accent);text-align:center;}
+  .feedback.miss{color:#b5713f;}
+  button{
+    font:inherit;font-weight:700;font-size:17px;border:none;cursor:pointer;
+    background:var(--accent);color:#fff;border-radius:999px;
+    padding:14px 30px;width:100%;max-width:420px;box-shadow:var(--shadow);
+    transition:transform .1s ease, opacity .2s ease;
+  }
+  button:active{transform:translateY(1px);}
+  button.ghostbtn{background:transparent;color:var(--accent);box-shadow:none;
+    padding:8px;font-size:14px;text-decoration:underline;width:auto;}
+
+  /* ===== WIN / STORY REVEAL ===== */
+  #reveal{
+    position:fixed;inset:0;z-index:50;background:var(--bg);
+    overflow-y:auto;display:none;
+    padding:max(env(safe-area-inset-top),20px) 16px calc(40px + env(safe-area-inset-bottom));
+  }
+  #reveal.show{display:block;}
+  .reveal-inner{max-width:520px;margin:0 auto;text-align:center;}
+  .reveal-eyebrow{font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--accent-2);font-weight:700;margin:8px 0 4px;}
+  .reveal-h{font-family:Georgia,serif;color:var(--accent);font-size:28px;margin:0 0 6px;}
+  .reveal-p{color:var(--muted);font-size:15px;margin:0 0 18px;}
+  .story-item{
+    background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);
+    overflow:hidden;margin:0 0 16px;opacity:0;transform:translateY(18px);
+    transition:opacity .6s ease, transform .6s ease;
+  }
+  .story-item.in{opacity:1;transform:none;}
+  .story-item img{width:100%;display:block;}
+  .story-cap{padding:10px 14px;font-weight:700;color:var(--accent);font-size:15px;letter-spacing:.02em;}
+  .closing{
+    margin:26px 0 10px;font-family:Georgia,serif;font-size:22px;color:var(--accent);
+    opacity:0;transform:translateY(12px);transition:opacity .8s ease,transform .8s ease;
+  }
+  .closing.in{opacity:1;transform:none;}
+  .closing small{display:block;font-family:inherit;font-size:14px;color:var(--muted);margin-top:8px;font-weight:400;font-style:italic;}
+  canvas#confetti{position:fixed;inset:0;pointer-events:none;z-index:60;display:none;}
+</style>
+</head>
+<body>
+  <header>
+    <p class="eyebrow">Before the Welcome Party</p>
+    <h1 id="title">Put Our Story in Order</h1>
+    <p class="sub">Drag the photos so they're in <b>chronological order</b>, oldest at the top. Think you know us? Prove it. 👀</p>
+  </header>
+
+  <ul id="list" aria-label="Photos to reorder"></ul>
+
+  <div class="bar">
+    <div class="feedback" id="feedback"></div>
+    <button id="check">Check my order</button>
+    <button class="ghostbtn" id="shuffle">Shuffle &amp; try a fresh start</button>
+  </div>
+
+  <!-- Win / story reveal overlay -->
+  <div id="reveal" aria-hidden="true">
+    <div class="reveal-inner">
+      <p class="reveal-eyebrow">You nailed it</p>
+      <h2 class="reveal-h" id="revealTitle">Our story, start to finish 💍</h2>
+      <p class="reveal-p">Here's how it really went, in order...</p>
+      <div id="story"></div>
+      <div class="closing" id="closing"></div>
+    </div>
+  </div>
+
+  <canvas id="confetti"></canvas>
+
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+  <script>
+  /* =========================================================
+     EDIT HERE — easy config
+     - To change names: edit COUPLE.
+     - To add/remove/reorder photos: edit PHOTOS (top = earliest).
+       'src' = file in assets/, 'label' = shown only on the win reveal.
+     ========================================================= */
+  const COUPLE = "C & E";
+
+  const PHOTOS = [
+    { src: "assets/photo-1.jpg", label: "Aug 2021" },
+    { src: "assets/photo-2.jpg", label: "Mar 2023" },
+    { src: "assets/photo-3.jpg", label: "Jun 2023" },
+    { src: "assets/photo-4.jpg", label: "Jul 2024" },
+    { src: "assets/photo-5.jpg", label: "Aug 2024" },
+    { src: "assets/photo-6.jpg", label: "Jun 2025" },
+    { src: "assets/photo-7.jpg", label: "Sep 2025" },
+    { src: "assets/photo-8.jpg", label: "Sep 2025" },
+    { src: "assets/photo-9.jpg", label: "Oct 2025" },
+  ];
+
+  const CLOSING_LINE = "From a bridge in San Francisco to right here with you.";
+  const CLOSING_SUB  = "Can't wait to celebrate with you at the welcome party. — " + COUPLE;
+  /* ========================================================= */
+
+  // The correct order is the PHOTOS array order; each gets a stable id = original index.
+  const items = PHOTOS.map((p, i) => ({ ...p, id: i }));
+
+  document.getElementById("title").textContent = COUPLE + ": Put Our Story in Order";
+  document.getElementById("revealTitle").textContent = "Your story, start to finish 💍";
+
+  const listEl = document.getElementById("list");
+  const feedbackEl = document.getElementById("feedback");
+
+  // Fisher-Yates shuffle that guarantees the result isn't already correct.
+  function shuffled(arr){
+    let a;
+    do {
+      a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--){
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+    } while (a.every((x, i) => x.id === i) && arr.length > 1);
+    return a;
+  }
+
+  function render(order){
+    listEl.innerHTML = "";
+    order.forEach((item, idx) => {
+      const li = document.createElement("li");
+      li.className = "card";
+      li.dataset.id = item.id;
+      li.innerHTML =
+        '<div class="pos">' + (idx + 1) + '</div>' +
+        '<div class="thumb"><img src="' + item.src + '" alt="Photo ' + (item.id + 1) + '" loading="eager"></div>' +
+        '<div class="grip" aria-hidden="true">&#8942;&#8942;</div>';
+      listEl.appendChild(li);
+    });
+  }
+
+  function refreshPositions(){
+    [...listEl.children].forEach((li, idx) => {
+      li.querySelector(".pos").textContent = idx + 1;
+      li.classList.remove("correct", "wrong");
+    });
+    feedbackEl.textContent = "";
+    feedbackEl.className = "feedback";
+  }
+
+  let order = shuffled(items);
+  render(order);
+
+  const sortable = Sortable.create(listEl, {
+    animation: 160,
+    handle: ".card",
+    ghostClass: "ghost",
+    chosenClass: "chosen",
+    dragClass: "drag",
+    delay: 90,                 // small delay so a tap-scroll isn't a drag
+    delayOnTouchOnly: true,
+    onStart: refreshPositions,
+    onEnd: refreshPositions,
+  });
+
+  function currentIds(){
+    return [...listEl.children].map(li => Number(li.dataset.id));
+  }
+
+  document.getElementById("shuffle").addEventListener("click", () => {
+    order = shuffled(items);
+    render(order);
+    refreshPositions();
+  });
+
+  document.getElementById("check").addEventListener("click", () => {
+    const ids = currentIds();
+    const correctCount = ids.filter((id, idx) => id === idx).length;
+    const total = ids.length;
+
+    if (correctCount === total){
+      win();
+      return;
+    }
+
+    // mark each card, shake, and give an encouraging score
+    [...listEl.children].forEach((li, idx) => {
+      const id = Number(li.dataset.id);
+      li.classList.toggle("correct", id === idx);
+      li.classList.toggle("wrong", id !== idx);
+    });
+    listEl.classList.remove("shaking");
+    void listEl.offsetWidth; // reflow to restart animation
+    listEl.classList.add("shaking");
+
+    feedbackEl.className = "feedback miss";
+    const msgs = [
+      correctCount + " of " + total + " in the right spot. Keep going! ",
+      "So close — " + correctCount + "/" + total + " are correct. ",
+      correctCount + "/" + total + " right. Trust your gut. ",
+    ];
+    feedbackEl.textContent = msgs[correctCount % msgs.length];
+  });
+
+  /* ---------- WIN ---------- */
+  function win(){
+    feedbackEl.className = "feedback";
+    feedbackEl.textContent = "Perfect order! 🎉";
+    burstConfetti();
+    buildStory();
+    const reveal = document.getElementById("reveal");
+    reveal.classList.add("show");
+    reveal.setAttribute("aria-hidden", "false");
+    reveal.scrollTop = 0;
+  }
+
+  function buildStory(){
+    const storyEl = document.getElementById("story");
+    storyEl.innerHTML = "";
+    items.forEach((item) => {
+      const div = document.createElement("div");
+      div.className = "story-item";
+      div.innerHTML =
+        '<img src="' + item.src + '" alt="">' +
+        '<div class="story-cap">' + item.label + '</div>';
+      storyEl.appendChild(div);
+    });
+    const closing = document.getElementById("closing");
+    closing.innerHTML = CLOSING_LINE + '<small>' + CLOSING_SUB + '</small>';
+    closing.classList.remove("in");
+
+    // staggered fade-in as you scroll down the timeline
+    const obs = new IntersectionObserver((entries) => {
+      entries.forEach(e => { if (e.isIntersecting){ e.target.classList.add("in"); obs.unobserve(e.target); } });
+    }, { threshold: 0.2 });
+    [...storyEl.children].forEach(c => obs.observe(c));
+
+    // reveal first couple immediately, closing line after a beat
+    requestAnimationFrame(() => {
+      [...storyEl.children].slice(0, 2).forEach(c => c.classList.add("in"));
+    });
+    setTimeout(() => closing.classList.add("in"), 700);
+  }
+
+  /* ---------- lightweight confetti ---------- */
+  function burstConfetti(){
+    const canvas = document.getElementById("confetti");
+    const ctx = canvas.getContext("2d");
+    const dpr = window.devicePixelRatio || 1;
+    function size(){ canvas.width = innerWidth * dpr; canvas.height = innerHeight * dpr; }
+    size();
+    canvas.style.display = "block";
+    const colors = ["#3d5a4c", "#c89b6a", "#e8c9a0", "#9ec4ae", "#ffffff"];
+    const N = 140;
+    const parts = Array.from({length: N}, () => ({
+      x: Math.random() * canvas.width,
+      y: -Math.random() * canvas.height * 0.4,
+      r: (6 + Math.random() * 8) * dpr,
+      c: colors[Math.floor(Math.random() * colors.length)],
+      vx: (Math.random() - 0.5) * 3 * dpr,
+      vy: (3 + Math.random() * 4) * dpr,
+      rot: Math.random() * Math.PI,
+      vr: (Math.random() - 0.5) * 0.3,
+    }));
+    let frames = 0;
+    (function frame(){
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      parts.forEach(p => {
+        p.x += p.vx; p.y += p.vy; p.vy += 0.05 * dpr; p.rot += p.vr;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.c;
+        ctx.fillRect(-p.r / 2, -p.r / 2, p.r, p.r * 0.6);
+        ctx.restore();
+      });
+      frames++;
+      if (frames < 220) requestAnimationFrame(frame);
+      else { canvas.style.display = "none"; ctx.clearRect(0, 0, canvas.width, canvas.height); }
+    })();
+  }
+  </script>
+</body>
+</html>
