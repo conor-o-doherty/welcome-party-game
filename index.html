@@ -42,10 +42,10 @@
   .sub{margin:0 auto;max-width:420px;color:var(--muted);font-size:14.5px;}
   .sub b{color:var(--ink);}
 
-  #list{list-style:none;margin:18px 0 0;padding:0;display:flex;flex-direction:column;gap:12px;}
+  #list{list-style:none;margin:18px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
   .card{
-    background:var(--card);border-radius:var(--radius);
-    box-shadow:var(--shadow);padding:8px;
+    background:var(--card);border-radius:14px;
+    box-shadow:var(--shadow);padding:0;
     touch-action:manipulation;cursor:grab;
     border:2px solid transparent;
     transition:border-color .2s ease, transform .12s ease, box-shadow .2s ease;
@@ -53,24 +53,24 @@
   }
   .card:active{cursor:grabbing;}
   .thumb{
-    width:100%;aspect-ratio:4/3;border-radius:11px;overflow:hidden;
-    background:#ece5d9;display:flex;align-items:center;justify-content:center;
+    width:100%;aspect-ratio:1/1;overflow:hidden;
+    background:#ece5d9;display:block;
   }
   .thumb img{
-    max-width:100%;max-height:100%;width:auto;height:auto;
-    object-fit:contain;display:block;pointer-events:none;
+    width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;
   }
   .pos{
-    position:absolute;top:18px;left:18px;z-index:2;
-    width:36px;height:36px;border-radius:50%;
-    background:rgba(61,90,76,.94);color:#fff;font-weight:700;font-size:17px;
+    position:absolute;top:6px;left:6px;z-index:2;
+    width:27px;height:27px;border-radius:50%;
+    background:rgba(61,90,76,.95);color:#fff;font-weight:700;font-size:14px;
     display:flex;align-items:center;justify-content:center;
-    box-shadow:0 2px 10px rgba(0,0,0,.3);
+    box-shadow:0 1px 6px rgba(0,0,0,.4);
   }
-  .grip{
-    position:absolute;bottom:20px;right:18px;z-index:2;
-    color:#fff;font-size:20px;line-height:1;user-select:none;letter-spacing:-2px;
-    text-shadow:0 1px 5px rgba(0,0,0,.6);opacity:.95;
+  .zoom{
+    position:absolute;bottom:6px;right:6px;z-index:2;
+    width:24px;height:24px;border-radius:8px;
+    background:rgba(0,0,0,.45);color:#fff;font-size:12px;
+    display:flex;align-items:center;justify-content:center;
   }
   /* drag feedback (SortableJS classes) */
   .ghost{opacity:.35;}
@@ -131,13 +131,27 @@
   .closing.in{opacity:1;transform:none;}
   .closing small{display:block;font-family:inherit;font-size:14px;color:var(--muted);margin-top:8px;font-weight:400;font-style:italic;}
   canvas#confetti{position:fixed;inset:0;pointer-events:none;z-index:60;display:none;}
+
+  /* tap-to-enlarge lightbox */
+  .lightbox{
+    position:fixed;inset:0;z-index:70;background:rgba(20,18,14,.93);
+    display:none;align-items:center;justify-content:center;
+    padding:max(env(safe-area-inset-top),20px) 18px;
+  }
+  .lightbox.show{display:flex;}
+  .lightbox img{max-width:100%;max-height:100%;border-radius:12px;box-shadow:0 12px 44px rgba(0,0,0,.55);}
+  .lightbox .x{
+    position:absolute;top:14px;right:16px;color:#fff;font-size:30px;line-height:1;
+    background:rgba(0,0,0,.35);width:42px;height:42px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+  }
 </style>
 </head>
 <body>
   <header>
     <p class="eyebrow">Before the Welcome Party</p>
     <h1 id="title">Put Our Story in Order</h1>
-    <p class="sub">Drag the photos so they're in <b>chronological order</b>, oldest at the top. Think you know us? Prove it. 👀</p>
+    <p class="sub">Drag the photos into <b>chronological order</b>: oldest in slot 1 (top-left) → newest in slot 9. Tap any photo to enlarge. 👀</p>
   </header>
 
   <ul id="list" aria-label="Photos to reorder"></ul>
@@ -160,6 +174,12 @@
   </div>
 
   <canvas id="confetti"></canvas>
+
+  <!-- tap-to-enlarge -->
+  <div id="lightbox" class="lightbox" aria-hidden="true">
+    <div class="x" aria-hidden="true">&times;</div>
+    <img alt="Enlarged photo">
+  </div>
 
   <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
   <script>
@@ -216,9 +236,9 @@
       li.className = "card";
       li.dataset.id = item.id;
       li.innerHTML =
+        '<div class="thumb"><img src="' + item.src + '" alt="Photo ' + (item.id + 1) + '"></div>' +
         '<div class="pos">' + (idx + 1) + '</div>' +
-        '<div class="thumb"><img src="' + item.src + '" alt="Photo ' + (item.id + 1) + '" loading="eager"></div>' +
-        '<div class="grip" aria-hidden="true">&#8942;&#8942;</div>';
+        '<div class="zoom" aria-hidden="true">&#128269;</div>';
       listEl.appendChild(li);
     });
   }
@@ -235,21 +255,39 @@
   let order = shuffled(items);
   render(order);
 
+  let dragging = false;
   const sortable = Sortable.create(listEl, {
     animation: 160,
-    handle: ".card",
     ghostClass: "ghost",
     chosenClass: "chosen",
     dragClass: "drag",
-    delay: 90,                 // small delay so a tap-scroll isn't a drag
+    delay: 120,                // press-and-hold to drag; quick tap = enlarge
     delayOnTouchOnly: true,
-    onStart: refreshPositions,
-    onEnd: refreshPositions,
+    onStart: () => { dragging = true; refreshPositions(); },
+    onEnd: () => { refreshPositions(); setTimeout(() => { dragging = false; }, 60); },
   });
 
   function currentIds(){
     return [...listEl.children].map(li => Number(li.dataset.id));
   }
+
+  // Tap a tile (without dragging) to enlarge it
+  const lightbox = document.getElementById("lightbox");
+  const lightboxImg = lightbox.querySelector("img");
+  listEl.addEventListener("click", (e) => {
+    if (dragging) return;
+    const card = e.target.closest(".card");
+    if (!card) return;
+    const src = card.querySelector("img").getAttribute("src");
+    lightboxImg.src = src;
+    lightbox.classList.add("show");
+    lightbox.setAttribute("aria-hidden", "false");
+  });
+  lightbox.addEventListener("click", () => {
+    lightbox.classList.remove("show");
+    lightbox.setAttribute("aria-hidden", "true");
+    lightboxImg.src = "";
+  });
 
   document.getElementById("shuffle").addEventListener("click", () => {
     order = shuffled(items);
