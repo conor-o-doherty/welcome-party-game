@@ -46,7 +46,7 @@
   .card{
     background:var(--card);border-radius:14px;
     box-shadow:var(--shadow);padding:0;
-    touch-action:manipulation;cursor:grab;
+    touch-action:none;cursor:grab;
     border:2px solid transparent;
     transition:border-color .2s ease, transform .12s ease, box-shadow .2s ease;
     position:relative;overflow:hidden;
@@ -330,10 +330,9 @@
     ghostClass: "ghost",
     chosenClass: "chosen",
     dragClass: "drag",
-    forceFallback: true,       // use our own drag clone so the photo lifts and follows the finger
-    fallbackTolerance: 3,      // a hair of movement before it counts as a drag (taps still enlarge)
-    delay: 110,                // brief press-and-hold to drag; quick tap = enlarge; still lets the page scroll
-    delayOnTouchOnly: true,
+    forceFallback: true,       // our own drag clone that lifts and follows the finger
+    fallbackTolerance: 5,      // move ~5px to begin a drag; a still tap still enlarges
+    delay: 0,                  // grab instantly, no press-and-hold
     onStart: () => { dragging = true; refreshPositions(); },
     onEnd: () => { refreshPositions(); setTimeout(() => { dragging = false; }, 60); },
   });
