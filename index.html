@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <title>Our Story, In Order</title>
 <meta property="og:title" content="Put Our Story in Order" />
-<meta property="og:description" content="A little game before the welcome party — can you put our photos in the right order?" />
+<meta property="og:description" content="A little welcome-party game — can you put our photos in the right order?" />
 <meta name="theme-color" content="#3d5a4c" />
 <style>
   :root{
@@ -124,6 +124,7 @@
   .story-item.in{opacity:1;transform:none;}
   .story-item img{width:100%;display:block;}
   .story-cap{padding:10px 14px;font-weight:700;color:var(--accent);font-size:15px;letter-spacing:.02em;}
+  .story-cap .cap-text{display:block;margin-top:3px;font-weight:400;font-size:14px;color:var(--muted);letter-spacing:0;font-style:italic;}
   .closing{
     margin:26px 0 10px;font-family:Georgia,serif;font-size:22px;color:var(--accent);
     opacity:0;transform:translateY(12px);transition:opacity .8s ease,transform .8s ease;
@@ -145,13 +146,51 @@
     background:rgba(0,0,0,.35);width:42px;height:42px;border-radius:50%;
     display:flex;align-items:center;justify-content:center;
   }
+
+  /* ===== START GATE ===== */
+  #gate{
+    position:fixed;inset:0;z-index:40;background:var(--bg);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+    padding:max(env(safe-area-inset-top),24px) 22px calc(24px + env(safe-area-inset-bottom));
+  }
+  #gate.hide{display:none;}
+  .gate-inner{width:100%;max-width:440px;margin:0 auto;}
+  #gate .eyebrow{font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--accent-2);font-weight:700;margin:0 0 10px;}
+  #gate h1{font-family:Georgia,"Times New Roman",serif;font-weight:600;font-size:29px;margin:0 0 14px;color:var(--accent);max-width:100%;}
+  #gate p{color:var(--muted);font-size:15px;margin:0 auto 20px;max-width:390px;}
+  #gate p b{color:var(--ink);}
+  .waitnote{
+    display:block;max-width:360px;margin:0 auto 20px;padding:12px 16px;
+    border:2px dashed var(--accent-2);border-radius:12px;background:#fff;
+    color:var(--ink);font-weight:700;font-size:14.5px;line-height:1.35;
+  }
+  #gate button{display:block;width:100%;max-width:360px;margin:0 auto;}
+
+  /* ===== TIMER ===== */
+  .timer{margin-top:8px;font-variant-numeric:tabular-nums;font-weight:700;font-size:14px;letter-spacing:.04em;color:var(--accent-2);min-height:18px;}
+  .reveal-time{font-variant-numeric:tabular-nums;font-weight:700;font-size:15px;color:var(--accent-2);margin:0 0 16px;}
+
+  /* ===== COOLDOWN / LOCK ===== */
+  button:disabled{opacity:.55;cursor:default;}
 </style>
 </head>
 <body>
+  <!-- Start gate: keeps everyone from starting early -->
+  <div id="gate">
+    <div class="gate-inner">
+      <p class="eyebrow">Welcome Party Game</p>
+      <h1 id="gateTitle">Put Our Story in Order</h1>
+      <p>Drag our photos into <b>chronological order</b>, oldest first. Fastest to get all nine right wins, and the timer starts the second you tap Start.</p>
+      <div class="waitnote">✋ Hold on! Wait for the signal from Conor &amp; Elliott before you tap Start.</div>
+      <button id="startBtn">Start</button>
+    </div>
+  </div>
+
   <header>
     <p class="eyebrow">Before the Welcome Party</p>
     <h1 id="title">Put Our Story in Order</h1>
     <p class="sub">Drag the photos into <b>chronological order</b>: oldest in slot 1 (top-left) → newest in slot 9. Tap any photo to enlarge. 👀</p>
+    <div class="timer" id="timer"></div>
   </header>
 
   <ul id="list" aria-label="Photos to reorder"></ul>
@@ -166,8 +205,9 @@
   <div id="reveal" aria-hidden="true">
     <div class="reveal-inner">
       <p class="reveal-eyebrow">You nailed it</p>
-      <h2 class="reveal-h" id="revealTitle">Our story, start to finish 💍</h2>
+      <h2 class="reveal-h" id="revealTitle">Conor and Elliott over the years 💍</h2>
       <p class="reveal-p">Here's how it really went, in order...</p>
+      <p class="reveal-time" id="revealTime"></p>
       <div id="story"></div>
       <div class="closing" id="closing"></div>
     </div>
@@ -192,26 +232,47 @@
   const COUPLE = "C & E";
 
   const PHOTOS = [
-    { src: "assets/photo-1.jpg", label: "Aug 2021" },
-    { src: "assets/photo-2.jpg", label: "Mar 2023" },
-    { src: "assets/photo-3.jpg", label: "Jun 2023" },
-    { src: "assets/photo-4.jpg", label: "Jul 2024" },
-    { src: "assets/photo-5.jpg", label: "Aug 2024" },
-    { src: "assets/photo-6.jpg", label: "Jun 2025" },
-    { src: "assets/photo-7.jpg", label: "Sep 2025" },
-    { src: "assets/photo-8.jpg", label: "Sep 2025" },
-    { src: "assets/photo-9.jpg", label: "Oct 2025" },
+    { src: "assets/photo-1.jpg", label: "Aug 2021", caption: "Golden Gate, San Francisco" },
+    { src: "assets/photo-2.jpg", label: "Apr 2022", caption: "Rooftop sunsets in Mexico City" },
+    { src: "assets/photo-3.jpg", label: "Nov 2022", caption: "First trip to Paris" },
+    { src: "assets/photo-4.jpg", label: "Mar 2023", caption: "Red rocks of Sedona" },
+    { src: "assets/photo-5.jpg", label: "Jul 2024", caption: "Wedding season, broken foot and all" },
+    { src: "assets/photo-6.jpg", label: "Jun 2025", caption: "S&L's wedding in Spain" },
+    { src: "assets/photo-7.jpg", label: "Sep 2025", caption: "Dressed up for a Polo match" },
+    { src: "assets/photo-8.jpg", label: "Sep 2025", caption: "Sunsets in Santorini" },
+    { src: "assets/photo-9.jpg", label: "Feb 2026", caption: "Chairlift views in Whistler" },
   ];
 
-  const CLOSING_LINE = "From a bridge in San Francisco to right here with you.";
-  const CLOSING_SUB  = "Can't wait to celebrate with you at the welcome party. — " + COUPLE;
+  const CLOSING_LINE = "Thank you for celebrating with us! C&E";
+  const CLOSING_SUB  = "";
+  // Bump this when photos change, to force browsers to reload cached images.
+  const ASSET_VERSION = "3";
   /* ========================================================= */
 
   // The correct order is the PHOTOS array order; each gets a stable id = original index.
-  const items = PHOTOS.map((p, i) => ({ ...p, id: i }));
+  const items = PHOTOS.map((p, i) => ({ ...p, id: i, src: p.src + "?v=" + ASSET_VERSION }));
+
+  // A slot is correct if the photo in it has the date that belongs in that slot.
+  // Photos that share the same date are interchangeable (either order counts).
+  function slotCorrect(id, idx){ return items[id].label === items[idx].label; }
 
   document.getElementById("title").textContent = COUPLE + ": Put Our Story in Order";
-  document.getElementById("revealTitle").textContent = "Your story, start to finish 💍";
+  document.getElementById("revealTitle").textContent = "Conor and Elliott over the years 💍";
+
+  // ---------- start gate + race timer ----------
+  document.getElementById("gateTitle").textContent = COUPLE + ": Put Our Story in Order";
+  const gate = document.getElementById("gate");
+  const timerEl = document.getElementById("timer");
+  const revealTimeEl = document.getElementById("revealTime");
+  let startMs = 0, timerInt = null, solvedMs = null;
+  function fmtTime(ms){ const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+  function startGame(){
+    gate.classList.add("hide");
+    startMs = performance.now();
+    timerEl.textContent = "⏱ 0:00";
+    timerInt = setInterval(() => { timerEl.textContent = "⏱ " + fmtTime(performance.now() - startMs); }, 250);
+  }
+  document.getElementById("startBtn").addEventListener("click", startGame);
 
   const listEl = document.getElementById("list");
   const feedbackEl = document.getElementById("feedback");
@@ -225,7 +286,7 @@
         const j = Math.floor(Math.random() * (i + 1));
         [a[i], a[j]] = [a[j], a[i]];
       }
-    } while (a.every((x, i) => x.id === i) && arr.length > 1);
+    } while (a.every((x, i) => slotCorrect(x.id, i)) && arr.length > 1);
     return a;
   }
 
@@ -271,6 +332,32 @@
     return [...listEl.children].map(li => Number(li.dataset.id));
   }
 
+  // ---------- 15s lock-out after a wrong check (board freezes; they watch it out) ----------
+  const checkBtn = document.getElementById("check");
+  const shuffleBtn = document.getElementById("shuffle");
+  let cooling = false;
+  function startCooldown(){
+    cooling = true;
+    sortable.option("disabled", true);   // freeze the cards
+    checkBtn.disabled = true;
+    shuffleBtn.disabled = true;
+    let left = 15;
+    checkBtn.textContent = "Take another look… " + left + "s";
+    const iv = setInterval(() => {
+      left--;
+      if (left > 0){
+        checkBtn.textContent = "Take another look… " + left + "s";
+      } else {
+        clearInterval(iv);
+        cooling = false;
+        sortable.option("disabled", false);
+        checkBtn.disabled = false;
+        shuffleBtn.disabled = false;
+        checkBtn.textContent = "Check my order";
+      }
+    }, 1000);
+  }
+
   // Tap a tile (without dragging) to enlarge it
   const lightbox = document.getElementById("lightbox");
   const lightboxImg = lightbox.querySelector("img");
@@ -297,7 +384,7 @@
 
   document.getElementById("check").addEventListener("click", () => {
     const ids = currentIds();
-    const correctCount = ids.filter((id, idx) => id === idx).length;
+    const correctCount = ids.filter((id, idx) => slotCorrect(id, idx)).length;
     const total = ids.length;
 
     if (correctCount === total){
@@ -308,8 +395,9 @@
     // mark each card, shake, and give an encouraging score
     [...listEl.children].forEach((li, idx) => {
       const id = Number(li.dataset.id);
-      li.classList.toggle("correct", id === idx);
-      li.classList.toggle("wrong", id !== idx);
+      const ok = slotCorrect(id, idx);
+      li.classList.toggle("correct", ok);
+      li.classList.toggle("wrong", !ok);
     });
     listEl.classList.remove("shaking");
     void listEl.offsetWidth; // reflow to restart animation
@@ -322,12 +410,16 @@
       correctCount + "/" + total + " right. Trust your gut. ",
     ];
     feedbackEl.textContent = msgs[correctCount % msgs.length];
+    startCooldown();
   });
 
   /* ---------- WIN ---------- */
   function win(){
     feedbackEl.className = "feedback";
     feedbackEl.textContent = "Perfect order! 🎉";
+    if (timerInt){ clearInterval(timerInt); timerInt = null; }
+    solvedMs = performance.now() - startMs;
+    if (revealTimeEl) revealTimeEl.textContent = "You solved it in " + fmtTime(solvedMs) + " ⏱";
     burstConfetti();
     buildStory();
     const reveal = document.getElementById("reveal");
@@ -344,11 +436,13 @@
       div.className = "story-item";
       div.innerHTML =
         '<img src="' + item.src + '" alt="">' +
-        '<div class="story-cap">' + item.label + '</div>';
+        '<div class="story-cap">' + item.label +
+          (item.caption ? '<span class="cap-text">' + item.caption + '</span>' : '') +
+        '</div>';
       storyEl.appendChild(div);
     });
     const closing = document.getElementById("closing");
-    closing.innerHTML = CLOSING_LINE + '<small>' + CLOSING_SUB + '</small>';
+    closing.innerHTML = CLOSING_LINE + (CLOSING_SUB ? '<small>' + CLOSING_SUB + '</small>' : '');
     closing.classList.remove("in");
 
     // staggered fade-in as you scroll down the timeline
